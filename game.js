@@ -980,7 +980,7 @@ function drawPlay(dt){
   for(const o of orbs)if(o.alive)drawOrb(o);
   for(const o of botsA)if(o.alive){ctx.save();ctx.translate(0,FO(o.y));drawBot(o);ctx.restore();}
   bossDrawBack();
-  if(!P.air){ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(Math.round(P.x-camX)-11,Math.round(P.y-camY)+FOOT-2+FO(P.y),22,2);}
+  drawPShadow();
   drawGhosts();drawHeavyFX(P.x-camX,P.y-camY+FOOT+FO(P.y));const [an,at]=playAnim();if((P.inv<=0||Math.floor(G*20)%2)&&!(d21On()&&G-D21.introT<.8)){SPR_S=LEVEL.onyxS||1;spr(an,at,P.x-camX,P.y-camY+FOOT+FO(P.y),P.face<0,an==='run'?-.07:0);SPR_S=1;}
   diaAura(P.x-camX,P.y-camY+FOOT+FO(P.y));diaShards(dt);
   for(const c of clouds)drawCloud(c);
@@ -3450,6 +3450,23 @@ function drawMq(o){const im=IMG.mannequin;if(!im||!im.width)return;const x=Math.
   return r;};}
 /*MQEND*/
 
+
+// ================= ONYX'S SHADOW: a soft pixel ellipse that follows the floor under him. It stays on the ground when he jumps
+//   (shrinking and fading with height), stretches when he runs, squashes on landing, and picks up the colour of the shirt he wears =================
+const PSH={land:0,wasAir:0};
+function pShGround(){const c0=Math.floor((P.x-4)/TS),c1=Math.floor((P.x+4)/TS),r0=Math.max(0,Math.floor(P.y/TS));
+  for(let r=r0;r<r0+40&&r<MH+1;r++){for(const c of [Math.floor(P.x/TS),c0,c1]){if(fot(c,r))return r*TS;}}return null;}
+function drawPShadow(){if(typeof TR!=='undefined'&&TR.hideSh)return;
+  if(PSH.wasAir&&!P.air)PSH.land=G;PSH.wasAir=P.air;
+  const gy=P.air?pShGround():P.y;if(gy==null)return;const h=Math.max(0,gy-P.y),k=Math.max(0,1-h/110);if(k<=.05)return;
+  const S=LEVEL.onyxS||1,st=P.st,run=st==='run'||st==='sprint'||st==='slide'||st==='dash',land=G-PSH.land<.15&&!P.air?1-(G-PSH.land)/.15:0;
+  let hw=Math.round(11*S*(.5+.5*k)*(run?1.18:1)*(1+.25*land));const x=Math.round(P.x-camX+(run?-(P.face||1)*2:0)),y=Math.round(gy-camY)+FOOT-3+FO(gy);
+  const A=(.58*k).toFixed(3),tint=SH_ON==='diamond'?'40,60,110':SH_ON==='onyx'?'40,0,40':SH_ON==='garments'?'60,10,40':'0,0,0';
+  // three stacked rows = a pixel-art ellipse: solid core, softer ends, faint rim
+  ctx.fillStyle='rgba('+tint+','+A+')';ctx.fillRect(x-hw+3,y,hw*2-6,1);ctx.fillRect(x-hw+1,y+1,hw*2-2,1);ctx.fillRect(x-hw+3,y+2,hw*2-6,1);
+  ctx.fillStyle='rgba('+tint+','+(A*.55).toFixed(3)+')';ctx.fillRect(x-hw,y+1,1,1);ctx.fillRect(x+hw-1,y+1,1,1);ctx.fillRect(x-hw+1,y,2,1);ctx.fillRect(x+hw-3,y,2,1);ctx.fillRect(x-hw+1,y+2,2,1);ctx.fillRect(x+hw-3,y+2,2,1);
+  ctx.fillStyle='rgba('+tint+','+(A*.35).toFixed(3)+')';ctx.fillRect(x-hw+5,y-1,hw*2-10,1);ctx.fillRect(x-hw+5,y+3,hw*2-10,1);
+  ctx.fillStyle='rgba(0,0,0,'+(A*.5).toFixed(3)+')';ctx.fillRect(x-Math.round(hw*.45),y+1,Math.round(hw*.9),1);}
 /*ACT2JS*/
 // ================= ACT 2 MAP: the wall of screens.  + the channel-change animation that plays whenever you switch acts =================
 const act2Open=()=>{try{return localStorage.getItem('stt_act2')==='1';}catch(e){return false;}};
