@@ -1062,7 +1062,7 @@ function drawPlay(dt){
   if(ZM!==1&&LVZ){ctx.restore();ctx.imageSmoothingEnabled=false;}
   for(const p of pops){ctx.globalAlpha=Math.min(1,(1-p.l)*2.5);T(p.t,Math.round((p.x-camX)*ZM),Math.round((p.y-camY-p.l*18)*ZM),8,p.c,'center','#12042c');}ctx.globalAlpha=1;
   // HUD
-  for(let i=0;i<MAXHP();i++)heart(8+i*14,8,i<P.hp?'#ff4d6d':'#3a3050');
+  for(let i=0;i<MAXHP();i++){heart(8+i*14,8,i<P.hp?'#ff4d6d':'#3a3050');if(P.crack&&i===P.hp-1){px(8+i*14+4,8,2,2,'#3a3050');px(8+i*14+6,10,2,2,'#3a3050');px(8+i*14+4,12,2,2,'#3a3050');px(8+i*14+6,14,2,2,'#3a3050');px(8+i*14+6,8,4,4,'#3a3050');px(8+i*14+6,12,2,2,'#7a3050');}}
   px(52,9,12,8,'#2e7d32');px(53,10,10,6,'#6fcf6f');px(57,12,2,2,'#2e7d32');T('$'+cash,68,17,8,'#9dffa0','left','#12042c');
   T(CUR==='crib'?'THE CRIB':(LVX[CUR]||LEVELS[lsel]||LEVELS[0]).label,292,16,8,'#a49bd6','right','#12042c');px(300,7,4,11,'#12042c');px(306,7,4,11,'#12042c');px(301,8,2,9,'#a49bd6');px(307,8,2,9,'#a49bd6');
   bossHUD();diaHUD();shirtHUD();eyeHUD();cribHUD();
@@ -2266,16 +2266,17 @@ function setApply(k){if(k==='mus'){MU.vol=SET.mus*10;try{if(MU.w)MU.w.setVolume(
 function setAdj(i,d){const r=SETROWS[i];if(r.t==='vol'){SET[r.k]=Math.max(0,Math.min(10,SET[r.k]+d));setApply(r.k);}else if(r.t==='tog'){SET[r.k]=SET[r.k]?0:1;setApply(r.k);}}
 function setChoose(){const r=SETROWS[SETV.sel];if(r.t==='go'){SETV.ret='settings';pview='controls';}else setAdj(SETV.sel,r.t==='vol'?1:0);}
 function setKey(code){const n=SETROWS.length;if(code==='ArrowUp')SETV.sel=(SETV.sel+n-1)%n;if(code==='ArrowDown')SETV.sel=(SETV.sel+1)%n;if(code==='ArrowLeft')setAdj(SETV.sel,-1);if(code==='ArrowRight')setAdj(SETV.sel,1);}
-function setTap(x,y){for(let i=0;i<SETROWS.length;i++){const yy=46+i*28;if(y>=yy&&y<yy+24&&x>16&&x<W-16){SETV.sel=i;const r=SETROWS[i];if(r.t==='vol'){if(x<150)return;setAdj(i,x<205?-1:x>W-50?1:Math.round((x-205)/(W-50-205)*10)-SET[r.k]);}else setChoose();return;}}}
+function setTap(x,y){for(let i=0;i<SETROWS.length;i++){const yy=40+i*26;if(y>=yy&&y<yy+24&&SETROWS[i].t==='diff'){SETV.sel=i;setAdj(i,x<(178+W-34)/2?-1:1);return;}if(y>=yy&&y<yy+24&&x>16&&x<W-16){SETV.sel=i;const r=SETROWS[i];if(r.t==='vol'){if(x<150)return;setAdj(i,x<205?-1:x>W-50?1:Math.round((x-205)/(W-50-205)*10)-SET[r.k]);}else setChoose();return;}}}
 function drawSettings(){ctx.imageSmoothingEnabled=false;ctx.drawImage(PSNAP,-VOFF,0);ctx.fillStyle='rgba(8,3,22,.94)';ctx.fillRect(0,0,W,H);
   prr(76,12,16,16,4,'#8e8e93');{const cx=84,cy=20;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.fill();for(let k=0;k<8;k++){const a=k*.785;px(Math.round(cx+Math.cos(a)*5)-1,Math.round(cy+Math.sin(a)*5)-1,2,2,'#ffffff');}ctx.fillStyle='#8e8e93';ctx.beginPath();ctx.arc(cx,cy,1.6,0,7);ctx.fill();}
   T('SETTINGS',98,24,8,'#ffffff','left');px(8,33,W-16,1,'#8e8e93');
-  SETROWS.forEach((r,i)=>{const y=46+i*28,s=i===SETV.sel;px(16,y,W-32,24,s?'rgba(255,255,255,.10)':'rgba(255,255,255,.04)');if(s){px(16,y,2,24,'#ff5ee8');}
+  SETROWS.forEach((r,i)=>{const y=40+i*26,s=i===SETV.sel;px(16,y,W-32,24,s?'rgba(255,255,255,.10)':'rgba(255,255,255,.04)');if(s){px(16,y,2,24,'#ff5ee8');}
     T(r.l,26,y+15,8,s?'#ffffff':'#c8c4e0','left');
     if(r.t==='vol'){const v=SET[r.k],x0=205,x1=W-50;T('-',190,y+15,8,s?'#ff5ee8':'#6a5a98','center');T('+',W-34,y+15,8,s?'#ff5ee8':'#6a5a98','center');
       for(let k=0;k<10;k++){const bx=x0+Math.round(k*(x1-x0)/10),on=k<v;px(bx,y+8,Math.round((x1-x0)/10)-2,8,on?(r.k==='mus'?'#ff5500':'#4dff6a'):'#2a2450');}
       T(v===0?'OFF':String(v*10),170,y+15,8,v?'#ffffff':'#7a6aa0','right');}
     else if(r.t==='tog'){const on=SET[r.k];prr(W-62,y+6,28,12,6,on?'#34c759':'#3a3458');ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(on?W-40:W-56,y+12,5,0,7);ctx.fill();T(on?'ON':'OFF',W-70,y+15,8,on?'#9dffa0':'#7a6aa0','right');}
+    else if(r.t==='diff')diffDrawRow(r,y,s);
     else T('>',W-34,y+15,8,s?'#ffffff':'#7a6aa0','center');});
   const p=PR('UP/DOWN: PICK   LEFT/RIGHT: CHANGE   ESC: BACK','[LS]: PICK + CHANGE   [B] BACK','TAP A ROW  -  TAP THE BAR TO SET IT');TP(p,CX,H-12,8,'#6a5a98','center');
   if(INPUT==='touch'||/iP(hone|ad)/.test(navigator.userAgent))T('IPHONE: MUSIC VOLUME FOLLOWS THE PHONE',CX,H-24,8,'#4a3a78','center');}
@@ -3546,6 +3547,50 @@ function drawPShadow(){if(typeof TR!=='undefined'&&TR.hideSh)return;
   ctx.fillStyle='rgba('+tint+','+(A*.55).toFixed(3)+')';ctx.fillRect(x-hw,y+1,1,1);ctx.fillRect(x+hw-1,y+1,1,1);ctx.fillRect(x-hw+1,y,2,1);ctx.fillRect(x+hw-3,y,2,1);ctx.fillRect(x-hw+1,y+2,2,1);ctx.fillRect(x+hw-3,y+2,2,1);
   ctx.fillStyle='rgba('+tint+','+(A*.35).toFixed(3)+')';ctx.fillRect(x-hw+5,y-1,hw*2-10,1);ctx.fillRect(x-hw+5,y+3,hw*2-10,1);
   ctx.fillStyle='rgba(0,0,0,'+(A*.5).toFixed(3)+')';ctx.fillRect(x-Math.round(hw*.45),y+1,Math.round(hw*.9),1);}
+
+// ================= DIFFICULTY: Easy / Normal / Hard. Every number lives in DIFF_CFG so it is easy to tune.
+//   Damage is counted in half hearts: Easy hits take half a heart, Normal one, Hard one and a half (a cracked heart shows the half).
+//   Only enemies and bosses change: shirt powers, skill trees and the shop are the same on every difficulty.
+//   Change it any time in Settings (title or pause). Saved with the settings (stt_set.diff). =================
+const DIFF_CFG={
+  easy:  {name:'EASY',  dmg:1, pit:1, enemySpd:.85, bossSpd:.85, extraChecks:true,  cashKeep:1,   invMul:1.25, cartSpd:.8, priceGunRate:.7},
+  normal:{name:'NORMAL',dmg:2, pit:2, enemySpd:1,   bossSpd:1,   extraChecks:false, cashKeep:1,   invMul:1,    cartSpd:1,  priceGunRate:1},
+  hard:  {name:'HARD',  dmg:3, pit:2, enemySpd:1.12,bossSpd:1.2, extraChecks:false, cashKeep:.67, invMul:.85,  cartSpd:1.2,priceGunRate:1.35}};
+const DIFF_ORDER=['easy','normal','hard'];
+if(!DIFF_CFG[SET.diff])SET.diff='normal';
+const DIFF=()=>DIFF_CFG[SET.diff]||DIFF_CFG.normal;
+// damage in half hearts; P.crack = a half heart already lost
+function diffDamage(halves){const t=(P.crack||0)+halves;P.hp-=Math.floor(t/2);P.crack=t%2;if(P.hp<=0){P.hp=0;P.crack=0;}}
+function diffAfterHit(hp0){// undo the base game's one heart, then take the difficulty's damage
+  if(P.hp<hp0){P.hp=hp0;diffDamage(DIFF().dmg);P.inv*=DIFF().invMul;}}
+{const _h=hurtBy;hurtBy=function(o){if(OVER)return true;const hp0=P.hp;P.hp=hp0+1;const r=_h(o);if(OVER)return r;if(P.hp>=hp0+1){P.hp-=1;return r;}{const lost=hp0+1-P.hp;P.hp=hp0;diffDamage(DIFF().dmg*lost);P.inv*=DIFF().invMul;
+    if(P.hp<=0&&!windSave()){gameOver();return true;}if(P.hp>0&&P.crack&&DIFF().dmg!==2)pop(P.x,P.y-60,'CRACKED','#ff9bb0');}return r;};}
+{const _d=die;die=function(){if(OVER)return;const hp0=P.hp;P.hp=hp0+1;_d();if(OVER)return;if(P.hp<hp0+1){P.hp=hp0;diffDamage(DIFF().pit);if(P.hp<=0&&!windSave())gameOver();}else P.hp=Math.min(P.hp,hp0);};}
+// a heal or a fresh start clears the crack
+{const _r=resetPlay;resetPlay=function(){diffCash();const r=_r.apply(this,arguments);P.crack=0;diffLevel();return r;};}
+// enemies and bosses run on the difficulty's clock
+{const _u=updateBots;updateBots=function(dt){return _u(dt*DIFF().enemySpd);};}
+{const _rr=rrUpdate;rrUpdate=function(dt){return _rr(CUR==='3-B'?dt*DIFF().bossSpd:dt);};}
+for(const n of ['bossUpdate','r13Update','skbUpdate']){try{const f=window[n]||eval(n);if(typeof f==='function'){const w=function(dt){return f(dt*DIFF().bossSpd);};eval(n+'=w');}}catch(e){}}
+// per level: Easy adds a checkpoint between far-apart ones, Hard drops some of the cash
+function diffLevel(){const D=DIFF();if(!LEVEL||!LEVEL.checks)return;
+  CHECKS=LEVEL.checks.map(([tx,row])=>({x:tx*TS+8,y:row*TS}));
+  if(D.extraChecks&&CHECKS.length){const pts=[{x:SX,y:SY},...CHECKS].sort((a,b)=>a.x-b.x),add=[],gx=LEVEL.goal&&LEVEL.goal[0]<9000?LEVEL.goal[0]*TS:null;if(gx)pts.push({x:gx,y:LEVEL.goal[1]*TS,goal:1});
+    for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(b.x-a.x<TS*36)continue;const mx=(a.x+b.x)/2,c=Math.floor(mx/TS),want=Math.round((a.y+b.y)/2/TS);let best=null;
+      for(let d=0;d<14&&best==null;d++)for(const r of [want+d,want-d])if(r>0&&r<MH&&fot(c,r)&&fot(c-1,r)&&fot(c+1,r)){best=r;break;}
+      if(best!=null)add.push({x:c*TS+8,y:best*TS,ez:1});}
+    CHECKS=CHECKS.concat(add);}
+}
+function diffCash(){const D=DIFF();if(!LEVEL||!Array.isArray(LEVEL.cash))return;if(D.cashKeep<1){let k=0;const every=Math.max(2,Math.round(1/(1-D.cashKeep)));CASH_SPOTS=LEVEL.cash.filter(()=>(++k)%every!==0);}else CASH_SPOTS=LEVEL.cash;}
+// settings row: DIFFICULTY  < EASY | NORMAL | HARD >
+SETROWS.splice(0,0,{k:'diff',l:'DIFFICULTY',t:'diff'});
+{const _a=setAdj;setAdj=function(i,d){const r=SETROWS[i];if(r&&r.t==='diff'){const j=DIFF_ORDER.indexOf(SET.diff),n=DIFF_ORDER.length;SET.diff=DIFF_ORDER[(j+(d<0?n-1:1))%n];setSave();
+    try{ui('uiSel');}catch(e){}if(scene==='play'&&!TR.on){diffLevelLive();}return;}return _a(i,d);};}
+// mid-level change: the clock and damage change at once; checkpoints update without moving the one you reached; cash already placed stays
+function diffLevelLive(){const keep={x:chk.x,y:chk.y};diffLevel();chk.x=keep.x;chk.y=keep.y;}
+function diffDrawRow(r,y,s){const v=DIFF();const col={easy:'#9dffa0',normal:'#ffffff',hard:'#ff5e8a'}[SET.diff];T('<',178,y+15,8,s?'#ff5ee8':'#6a5a98','center');T('>',W-34,y+15,8,s?'#ff5ee8':'#6a5a98','center');
+  T(v.name,Math.round((178+W-34)/2),y+15,8,col,'center');}
+
 /*ACT2JS*/
 // ================= ACT 2 MAP: the wall of screens.  + the channel-change animation that plays whenever you switch acts =================
 const act2Open=()=>{try{return localStorage.getItem('stt_act2')==='1';}catch(e){return false;}};
