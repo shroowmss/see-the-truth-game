@@ -195,7 +195,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     <div class="row"><label for="oName">Its name<small>Say it any time to wake it up</small></label><input id="oName" maxlength="20" style="width:150px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px"></div>
     <div class="row" style="flex-wrap:wrap"><label for="oGreets" style="flex:1 1 100%">Your greetings<small>Anything else that should wake it. Split with commas, like: twin, bro, what's good gang</small></label><input id="oGreets" maxlength="160" style="width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px"></div>
     <div class="row"><label for="oConv">Conversation mode<small>Listens again after it answers, so you can keep talking</small></label><input class="sw" type="checkbox" id="oConv"></div>
-    <div class="row"><label for="oVoice">Voice</label><select id="oVoice"><option value="glassy">Glassy</option><option value="buttery">Buttery</option><option value="rounded">Rounded</option><option value="airy">Airy</option></select></div>
+    <div class="row"><label for="oVoice">Voice</label><select id="oVoice"><option value="eye">The Eye</option><option value="glassy">Glassy</option><option value="buttery">Buttery</option><option value="rounded">Rounded</option><option value="airy">Airy</option></select></div>
     <div class="row"><label for="oRate">Speed</label><select id="oRate"><option value="0.9">Relaxed</option><option value="1">Normal</option><option value="1.15">Quick</option><option value="1.3">Fast</option></select></div>
     <button class="mini" id="oTest" style="align-self:flex-start;min-height:40px">Test the voice</button>
     <button class="mini" id="oInstall" hidden style="align-self:flex-start;min-height:40px">Install Echo as an app</button>
@@ -239,14 +239,14 @@ async function sample(input,o={}){
 // ---- voice out: the device's own voices ----
 function makeTTS(){const ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance)return null;const L=[];let rate=1,cur=null,keep=null;
   const emit=(state,reason)=>L.forEach(f=>{try{f({state,reason})}catch(_){}});
-  const PREF={glassy:['Samantha','Ava','Allison','Google US English','Aria','Jenny','Zira'],buttery:['Aaron','Evan','Nathan','Daniel','Reed','Guy','Google UK English Male','David'],rounded:['Tom','Fred','Alex','Christopher','Rocko','Eddy','Mark'],airy:['Karen','Moira','Tessa','Zoe','Nicky','Google UK English Female','Susan']};
+  const PREF={eye:['Aaron','Arthur','Daniel','Gordon','Rishi','Google UK English Male','Guy','David','Fred'],glassy:['Samantha','Ava','Allison','Google US English','Aria','Jenny','Zira'],buttery:['Aaron','Evan','Nathan','Daniel','Reed','Guy','Google UK English Male','David'],rounded:['Tom','Fred','Alex','Christopher','Rocko','Eddy','Mark'],airy:['Karen','Moira','Tessa','Zoe','Nicky','Google UK English Female','Susan']};
   const pick=v=>{const vs=ss.getVoices().filter(x=>/^en/i.test(x.lang));for(const n of PREF[v]||[]){const m=vs.find(x=>x.name.includes(n)&&!/Compact/.test(x.name))||vs.find(x=>x.name.includes(n));if(m)return m;}return vs.find(x=>x.default)||vs[0]||null;};
   try{ss.getVoices();ss.onvoiceschanged=()=>ss.getVoices();}catch(_){}
   const unlock=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;ss.speak(u);}catch(_){}document.removeEventListener('pointerdown',unlock,true);document.removeEventListener('keydown',unlock,true);};
   document.addEventListener('pointerdown',unlock,true);document.addEventListener('keydown',unlock,true);
   return {speak(text,o={}){return new Promise((res,rej)=>{if(dictOn)return rej({code:'busy'});
       try{ss.cancel();}catch(_){}const u=new SpeechSynthesisUtterance(String(text).slice(0,2000));const v=pick(o.voice);if(v){u.voice=v;u.lang=v.lang;}
-      u.rate=Math.max(.7,Math.min(1.5,+o.rate||rate));cur=u;
+      u.rate=Math.max(.7,Math.min(1.5,(+o.rate||rate)*(o.voice==='eye'?.86:1)));if(o.voice==='eye')u.pitch=.45;cur=u;
       const end=(reason)=>{clearInterval(keep);if(cur===u){cur=null;emit('idle',reason);}};
       u.onstart=()=>{emit('speaking');if(!iOS){clearInterval(keep);keep=setInterval(()=>{if(ss.speaking&&!ss.paused){ss.pause();ss.resume();}},10000);}};
       u.onend=()=>{end('completed');res();};
@@ -267,7 +267,7 @@ function makeDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
 // ---- storage on this device ----
 const db={doc:p=>({get:async()=>{const v=LS.get('echo_db:'+p);return v?{exists:true,data:()=>JSON.parse(v)}:{exists:false,data:()=>undefined};},set:async d=>{LS.set('echo_db:'+p,JSON.stringify(d));}})};
 const CAPS={sample,tts:makeTTS(),dictation:makeDict(),db,user:{id:async()=>'me'}};
-window.claude={use:async n=>{await new Promise(r=>setTimeout(r,0));return CAPS[n]||null;}};
+window.ECHO_EYE_NATIVE=true;window.claude={use:async n=>{await new Promise(r=>setTimeout(r,0));return CAPS[n]||null;}};
 // ---- lock screen + setup ----
 const sha=async s=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('echo:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');};
 const css=`#lock{position:fixed;inset:0;z-index:99;background:#0b0614;color:#f4eefc;display:flex;align-items:center;justify-content:center;padding:20px;font:16px/1.45 system-ui,-apple-system,sans-serif}
@@ -278,14 +278,15 @@ const css=`#lock{position:fixed;inset:0;z-index:99;background:#0b0614;color:#f4e
 #lock input,#lock select{font-size:16px;padding:12px;border-radius:12px;border:1px solid #3d2c5c;background:#1a1028;color:#f4eefc;min-height:46px}
 #lock button{font:700 16px system-ui,-apple-system,sans-serif;padding:13px;border-radius:12px;border:0;background:#ff2a8a;color:#fff;min-height:48px}
 #lock button.ghost{background:transparent;border:1px solid #3d2c5c;color:#b9a9d6;font-weight:500}
+@keyframes lkB{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.15)}}
 #lock .err{color:#ff7ac0;min-height:1.2em;font-size:14px}`;
 function lockUI(mode){let el=document.getElementById('lock');if(!el){const s=document.createElement('style');s.textContent=css;document.head.appendChild(s);el=document.createElement('div');el.id='lock';document.body.appendChild(el);}
   el.style.display='flex';const hasPass=!!LS.get(PASS);
-  if(mode==='unlock'){el.innerHTML=`<form class="box" id="lkF"><h1>EC<b>H</b>O</h1><p>Enter your passcode.</p><input id="lkP" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Passcode" autofocus><div class="err" id="lkE"></div><button>Unlock</button><button type="button" class="ghost" id="lkForgot">Forgot passcode</button></form>`;
+  if(mode==='unlock'){el.innerHTML=`<form class="box" id="lkF"><img src="icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px;align-self:center;animation:lkB 4s infinite"><h1 style="text-align:center">EC<b>H</b>O</h1><p>Enter your passcode.</p><input id="lkP" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Passcode" autofocus><div class="err" id="lkE"></div><button>Unlock</button><button type="button" class="ghost" id="lkForgot">Forgot passcode</button></form>`;
     el.querySelector('#lkF').onsubmit=async e=>{e.preventDefault();if(await sha(el.querySelector('#lkP').value)===LS.get(PASS)){try{sessionStorage.setItem('echo_unlocked','1')}catch(_){}el.style.display='none';}else{el.querySelector('#lkE').textContent='That’s not it.';el.querySelector('#lkP').value='';}};
     el.querySelector('#lkForgot').onclick=()=>{if(confirm('This removes your saved API key and passcode from this device. Your tasks and notes stay. Continue?')){LS.set(KEY,null);LS.set(PASS,null);lockUI('setup');}};return;}
   const m=LS.get(MODEL)||'claude-sonnet-5-5';
-  el.innerHTML=`<form class="box" id="stF"><h1>EC<b>H</b>O</h1><p>Echo talks to Claude with your own Anthropic API key. It’s saved only on this device and never leaves it except to talk to Claude.</p>
+  el.innerHTML=`<form class="box" id="stF"><img src="icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px;align-self:center;animation:lkB 4s infinite"><h1 style="text-align:center">EC<b>H</b>O</h1><p>Echo talks to Claude with your own Anthropic API key. It’s saved only on this device and never leaves it except to talk to Claude.</p>
     <p>Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (add a few dollars of credit first).</p>
     <label>API key<input id="stK" type="password" autocomplete="off" placeholder="${LS.get(KEY)?'saved (leave blank to keep)':'sk-ant-…'}"></label>
     <label>Brain<select id="stM"><option value="claude-sonnet-5-5">Sonnet 5.5 (smarter)</option><option value="claude-haiku-5-5">Haiku 5.5 (faster, cheapest)</option></select></label>
@@ -329,9 +330,10 @@ PROMPT HABITS: sprite sheets 2170x725 px, dark charcoal background, one animatio
 YOUR LIMITS: you can't edit the game, play it, browse the web or check the weather or news. For building or publishing, tell them to take it to the Claude build chat and offer to write the message to send. If asked something you can't do, say so in one line.
 TOOLS: tasks, notes, reminders, timers, links. Use them whenever the user asks (set a timer, remind me at 6, add that to my list, what's left, open the shop). For reminders, compute the exact local date-time from the current time given below. After using a tool, confirm in a few words, the way a phone assistant would ("Timer set for 25 minutes.").`;
 const ST={tasks:[],notes:[],chat:[],rems:[],busy:false,uid:null,db:null,sample:null,tts:null,dict:null,ab:null,
-  opt:{speak:true,wake:false,conv:true,voice:'glassy',rate:1,name:'Echo',greets:'twin'},listening:false,lmode:null,armed:false,needTap:false,speaking:false};
+  opt:{eyeV:1,speak:true,wake:false,conv:true,voice:'eye',rate:1,name:'Echo',greets:'twin'},listening:false,lmode:null,armed:false,needTap:false,speaking:false};
 const timers=[];let ac=null;
 try{Object.assign(ST.opt,JSON.parse(localStorage.getItem('echo_opt')||'{}'));}catch(_){}
+if(!ST.opt.eyeV){ST.opt.voice='eye';ST.opt.eyeV=1;}
 const saveOpt=()=>{try{localStorage.setItem('echo_opt',JSON.stringify(ST.opt));}catch(_){}};
 // ---------- rendering ----------
 function md(t){const blocks=esc(t).split(/```/);return blocks.map((b,i)=>{if(i%2)return '<pre>'+b.replace(/^\w*\n/,'')+'</pre>';
@@ -372,11 +374,27 @@ requestAnimationFrame(frame);
 function audio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();}catch(_){}return ac;}
 function tone(fs,dur,vol){const a=audio();if(!a)return;const t=a.currentTime;fs.forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.09);g.gain.linearRampToValueAtTime(vol,t+i*.09+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.09+dur);o.connect(g).connect(a.destination);o.start(t+i*.09);o.stop(t+i*.09+dur+.05);});}
 function notify(t){if(DESK&&DESK.notification&&document.visibilityState!=='visible')DESK.notification.show({body:String(t).slice(0,300)}).catch(()=>{});}
+// the Eye's presence under its voice: a low drone that breathes, faint static, a glitch blink when it starts
+let EH=null;
+function eyeHum(on){const c=audio();if(!c)return;const t=c.currentTime;
+  if(on){if(EH)return;const out=c.createGain();out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(.075,t+.35);out.connect(c.destination);
+    const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=320;lp.Q.value=4;lp.connect(out);
+    const trem=c.createGain();trem.gain.value=.7;trem.connect(lp);const lfo=c.createOscillator();lfo.frequency.value=5.5;const lg=c.createGain();lg.gain.value=.3;lfo.connect(lg);lg.connect(trem.gain);
+    const o1=c.createOscillator();o1.type='sine';o1.frequency.value=55;const o2=c.createOscillator();o2.type='sawtooth';o2.frequency.value=110.6;const g2=c.createGain();g2.gain.value=.35;
+    const o3=c.createOscillator();o3.type='sawtooth';o3.frequency.value=82.2;const g3=c.createGain();g3.gain.value=.2;
+    o1.connect(trem);o2.connect(g2);g2.connect(trem);o3.connect(g3);g3.connect(trem);
+    const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()<.004?(Math.random()*2-1):(Math.random()*2-1)*.06;
+    const ns=c.createBufferSource();ns.buffer=nb;ns.loop=true;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.8;const ng=c.createGain();ng.gain.value=.5;ns.connect(bp);bp.connect(ng);ng.connect(out);
+    [o1,o2,o3,lfo,ns].forEach(n=>n.start(t));
+    // glitch blink
+    const b=c.createOscillator(),bg=c.createGain();b.type='square';b.frequency.setValueAtTime(1400,t);b.frequency.exponentialRampToValueAtTime(90,t+.18);bg.gain.setValueAtTime(.05,t);bg.gain.exponentialRampToValueAtTime(.0001,t+.2);b.connect(bg);bg.connect(c.destination);b.start(t);b.stop(t+.22);
+    EH={out,nodes:[o1,o2,o3,lfo,ns]};}
+  else{if(!EH)return;const h=EH;EH=null;h.out.gain.cancelScheduledValues(t);h.out.gain.setValueAtTime(h.out.gain.value,t);h.out.gain.linearRampToValueAtTime(0,t+.5);h.nodes.forEach(n=>{try{n.stop(t+.55);}catch(_){}});}}
 const ding=()=>tone([880,1320],.35,.12),dong=()=>tone([660,440],.3,.08),bell=()=>tone([988,1319,1568,1319],.8,.16);
 // ---------- speaking ----------
 function speakable(t){return t.replace(/```[\s\S]*?```/g,' The prompt is on screen. ').replace(/https?:\/\/\S+/g,'').replace(/[*#`_>]/g,'').replace(/\n+/g,' ').slice(0,1900);}
 async function say(text){if(!ST.tts||!text)return;if(ST.listening)await stopListen();ST.speaking=true;setMood('talk');
-  const t=speakable(text);try{await Promise.race([ST.tts.speak(t,{voice:ST.opt.voice,rate:+ST.opt.rate}),new Promise(r=>setTimeout(r,9000+t.length*90))]);ST.ttsErr='';}catch(e){const c=e&&e.code||'error';ST.ttsErr=c;console.warn('Echo tts failed',e);caption('<span class="hint">'+esc(c==='not_granted'?'Voice is turned off for Echo here. You can still read replies.':c==='busy'?'I couldn’t talk while the mic was on.':c==='rate_limited'?'Voice is rate-limited. Give it a minute.':'I couldn’t speak ('+c+'). Check that your phone isn’t on silent and the volume is up.')+'</span>');}ST.speaking=false;}
+  const t=speakable(text);const eye=ST.opt.voice==='eye';const vo=eye&&!window.ECHO_EYE_NATIVE?{voice:'rounded',rate:Math.max(.7,+ST.opt.rate*.88)}:{voice:ST.opt.voice,rate:+ST.opt.rate};if(eye)eyeHum(true);try{await Promise.race([ST.tts.speak(t,vo),new Promise(r=>setTimeout(r,9000+t.length*90))]);ST.ttsErr='';}catch(e){const c=e&&e.code||'error';ST.ttsErr=c;console.warn('Echo tts failed',e);eyeHum(false);caption('<span class="hint">'+esc(c==='not_granted'?'Voice is turned off for Echo here. You can still read replies.':c==='busy'?'I couldn’t talk while the mic was on.':c==='rate_limited'?'Voice is rate-limited. Give it a minute.':'I couldn’t speak ('+c+'). Check that your phone isn’t on silent and the volume is up.')+'</span>');}eyeHum(false);ST.speaking=false;}
 // ---------- listening: tap-to-talk, conversation mode, and "Hey Echo" ----------
 const WAKEV={twin:'twins?|twinn|tween|twen|twinz|twim',echo:'echo|eko|ecko|ecco|eco|ekko|echoes'};
 const GREET="hey|hi|hello|yo|ok|okay|aye|ayy|ay|sup|wassup|wasup|what'?s ?up|what'?s good|whats good|wsg";
@@ -516,7 +534,7 @@ $('oGreets').onchange=e=>{ST.opt.greets=e.target.value;buildWake();saveOpt();syn
 $('oConn').onclick=()=>{audio();connect(true);};
 $('oVoice').onchange=e=>{ST.opt.voice=e.target.value;saveOpt();};
 $('oRate').onchange=e=>{ST.opt.rate=+e.target.value;saveOpt();};
-$('oTest').onclick=()=>{audio();say('Hey, it’s Echo. This is how I sound.').then(()=>afterTurn(false));};
+$('oTest').onclick=()=>{audio();say(ST.opt.voice==='eye'?'I see you. I never look away. It’s Echo.':'Hey, it’s Echo. This is how I sound.').then(()=>afterTurn(false));};
 $('oWake').onchange=e=>{ST.opt.wake=e.target.checked;saveOpt();audio();
   if(ST.opt.wake){if(!ST.dict){e.target.checked=false;ST.opt.wake=false;saveOpt();caption('<span class="hint">The wake word needs voice input, which this browser doesn’t have.</span>');return;}startListen('wake');setMood('sleep');caption('<span class="hint">Say '+esc(WORD())+', then what you need.</span>');}
   else{stopListen();setMood('sleep');caption('<span class="hint">Tap the TV to talk.</span>');}};
