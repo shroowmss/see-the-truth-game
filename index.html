@@ -65,6 +65,7 @@ body.edit #edithelp{display:block}
   <div class="ld-tip" id="ldt">DON'T TOUCH THAT DIAL</div>
   <button id="ldr" hidden>SIGNAL LOST &middot; TAP TO RETRY</button>
 </div>
+<div id="xbtip" hidden role="status"><span>ON XBOX: HOLD THE <b>MENU ☰</b> BUTTON → PICK <b>GAME CONTROLS</b> SO THE CONTROLLER PLAYS THE GAME. BOTH STICKS IN = PAUSE.</span><button id="xbx" aria-label="Close">&times;</button></div>
 <div id="a2hs" hidden><span id="a2txt"></span><button id="a2go" hidden>INSTALL</button><button id="a2x" aria-label="Close">&times;</button></div>
 <style>
 #ld{position:fixed;inset:0;z-index:9999;background:#04030c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:'Silkscreen',monospace;color:#e8e6ff;text-align:center;padding:16px;transition:opacity .6s,filter .6s}
@@ -89,6 +90,8 @@ body.edit #edithelp{display:block}
 #ldr{font:inherit;font-size:13px;color:#fff;background:#d81030;border:3px solid #fff;padding:8px 14px;cursor:pointer}
 #a2hs{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);background:rgba(20,6,24,.94);border:2px solid #ff2a6a;padding:7px 8px 7px 12px;font-family:'Silkscreen',monospace;font-size:11px;color:#ffe6a8;box-shadow:0 4px 20px rgba(0,0,0,.6)}
 #a2hs[hidden]{display:none}
+#xbtip{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);z-index:9001;display:flex;align-items:center;gap:10px;width:min(720px,calc(100vw - 32px));background:rgba(20,6,24,.95);border:2px solid #34c759;padding:10px 10px 10px 14px;font-family:'Silkscreen',monospace;font-size:14px;line-height:1.4;color:#d8ffd9;box-shadow:0 4px 24px rgba(0,0,0,.7)}
+#xbtip[hidden]{display:none}#xbtip b{color:#9dffa0;font-weight:400}#xbtip button{font:inherit;font-size:20px;border:0;background:none;color:#9dffa0;cursor:pointer;padding:0 6px}
 #a2hs button{font:inherit;border:0;cursor:pointer}
 #a2go{background:#ff2a6a;color:#fff;padding:5px 9px}
 #a2x{background:none;color:#fff;font-size:18px;line-height:1;padding:0 4px}
@@ -147,9 +150,42 @@ function a2hs(){try{if(window.top!==window||!/github\.io$/.test(location.hostnam
     $('a2x').onclick=function(){b.hidden=true;try{localStorage.setItem('stt_a2hs','3');}catch(e){}};setTimeout(function(){b.hidden=true;},12000);},1500);}
 })();
 </script>
+<script>
+/* Xbox (Edge browser) helper.
+   1) Edge on Xbox starts in "browsing" mode, where the controller drives a mouse cursor: show a tip on how to switch to Game Controls.
+   2) Edge may keep the Menu / View buttons for itself, so both sticks clicked in together also pauses (Xbox only).
+      A lone stick click is held back ~90 ms so pressing both doesn't swap the shirt (L3) first. */
+(function(){
+var XB=/Xbox/i.test(navigator.userAgent)||/[?&]xbox=1/.test(location.search);
+if(!XB||!navigator.getGamepads)return;
+var real=navigator.getGamepads.bind(navigator),HOLD=90,down={10:0,11:0},combo=false;
+var OFF={pressed:false,touched:false,value:0};
+function pr(p,i){var b=p.buttons[i];return !!b&&(b.pressed||b.value>.5);}
+function pause(){try{if(typeof keyDown==='function'){keyDown('Escape');setTimeout(function(){try{keyUp('Escape');}catch(e){}},80);}}catch(e){}}
+navigator.getGamepads=function(){
+  var pads=real(),now=performance.now(),any={10:false,11:false};
+  for(var j=0;j<pads.length;j++){var p=pads[j];if(p&&p.connected){if(pr(p,10))any[10]=true;if(pr(p,11))any[11]=true;}}
+  for(var i=10;i<=11;i++){if(any[i]){if(!down[i])down[i]=now;}else down[i]=0;}
+  if(any[10]&&any[11]){if(!combo){combo=true;pause();}}else if(!any[10]&&!any[11])combo=false;
+  var mask={10:combo||(any[10]&&now-down[10]<HOLD),11:combo||(any[11]&&now-down[11]<HOLD)};
+  if(!mask[10]&&!mask[11])return pads;
+  var out=[];
+  for(var k=0;k<pads.length;k++){var q=pads[k];if(!q){out.push(q);continue;}
+    var bs=[];for(var n=0;n<q.buttons.length;n++)bs.push(mask[n]?OFF:q.buttons[n]);
+    out.push({id:q.id,index:q.index,connected:q.connected,mapping:q.mapping,timestamp:q.timestamp,axes:q.axes,buttons:bs});}
+  return out;};
+// tip: shown once the title screen is up, a few times per device
+var prev=window.sttLoaded;
+window.sttLoaded=function(){try{prev&&prev();}catch(e){}
+  var n=0;try{n=+localStorage.getItem('stt_xbtip')||0;}catch(e){}if(n>=5)return;
+  setTimeout(function(){var t=document.getElementById('xbtip');if(!t)return;t.hidden=false;
+    try{localStorage.setItem('stt_xbtip',String(n+1));}catch(e){}
+    var hide=function(){t.hidden=true;};document.getElementById('xbx').onclick=hide;setTimeout(hide,16000);},900);};
+})();
+</script>
 
 <canvas id="c" width="320" height="224"></canvas>
-<p id="hint">ARROWS / WASD MOVE · SHIFT RUN · F DASH · SPACE / W JUMP · Z / LEFT CLICK PUNCH (HOLD = HEAVY) · X CROUCH · C PUFF · V MONEY · ENTER CONFIRM<br>XBOX: A JUMP · X HIT · B DASH · Y PUFF · LB $ · LT DUCK · RB/RT RUN · MENU PAUSE</p>
+<p id="hint">ARROWS / WASD MOVE · SHIFT RUN · F DASH · SPACE / W JUMP · Z / LEFT CLICK PUNCH (HOLD = HEAVY) · X CROUCH · C PUFF · V MONEY · ENTER CONFIRM<br>XBOX: A JUMP · X HIT · B DASH · Y PUFF · LB $ · LT DUCK · RB/RT RUN · MENU (OR BOTH STICKS IN) PAUSE</p>
 <div id="pad" aria-label="Touch controls">
   <div class="ctl dpad" id="dpad" data-id="dpad"><span class="nub"></span><i class="u"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
   <button class="ctl b pill run" id="runb" data-id="run" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M13 3l-8 11h6l-2 7 9-12h-6z"/></svg><span>RUN</span></button>
