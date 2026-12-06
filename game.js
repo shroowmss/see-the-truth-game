@@ -6240,6 +6240,7 @@ function lgRows(){const s=LG.set,L=s.logo,R=[];
   R.push(['QUALITY',()=>LG_Q[s.q],lgCyc('q',3),'c']);
   R.push(['PIXELS',()=>s.pix?'ON':'OFF',lgTog('pix'),'t']);
   R.push(['PHOTO',()=>LG.shotT>0?'SAVED!':'SAVE PNG',()=>lgPhoto(),'a']);
+  R.push(['GIF LOOP',()=>LG.gifP!=null?'MAKING '+Math.round(LG.gifP*100)+'%':LG.gifBlob?'TAP TO SAVE':LG.gifT>0?'SAVED!':'SAVE GIF',()=>lgGif(),'a']);
   return R;}
 const LG_VIEW=[9,29,194,178],LG_PANEL=[210,30,102,176],LG_RH=25,LG_VR=7,LG_CHIP=[256,203,58,15];
 function lgChange(d){const R=lgRows();LG.sel=Math.max(0,Math.min(LG.sel,R.length-1));const r=R[LG.sel];r[2](d);lgSave();if(r[3]!=='a')ui('uiMove');}
@@ -6338,6 +6339,58 @@ function lgPhoto(){try{const w=1800,h=Math.round(w*LG_VIEW[3]/LG_VIEW[2]),[pc,pc
   const name='OnyxGarments-'+LG_LOGOS[LG.set.logo].replace(/[^A-Za-z0-9]+/g,'-')+'.png';
   pc.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},3000);});
   LG.shotT=1.6;ui('uiOk');}catch(e){}}
+// ---- GIF LOOP: renders one seamless turn of the logo and saves it as an animated GIF (encoder below, no libraries)
+function lgGifQuant(samples){const H=new Uint32Array(32768);for(const d of samples)for(let i=0;i<d.length;i+=4)H[(d[i]>>3)<<10|(d[i+1]>>3)<<5|d[i+2]>>3]++;
+  const cols=[];for(let i=0;i<32768;i++)if(H[i])cols.push(i);
+  const ch=(c,a)=>a===0?c>>10:a===1?(c>>5)&31:c&31;
+  const box=a=>{let lo=[31,31,31],hi=[0,0,0],n=0;for(const c of a){n+=H[c];for(let k=0;k<3;k++){const v=ch(c,k);if(v<lo[k])lo[k]=v;if(v>hi[k])hi[k]=v;}}return{a,lo,hi,n};};
+  let boxes=[box(cols)];
+  while(boxes.length<256){let bi=-1,bs=0;boxes.forEach((b,i)=>{if(b.a.length<2)return;const r=Math.max(b.hi[0]-b.lo[0],b.hi[1]-b.lo[1],b.hi[2]-b.lo[2]);const sc=r*Math.sqrt(b.n);if(sc>bs){bs=sc;bi=i;}});
+    if(bi<0)break;const b=boxes[bi],r=[0,1,2].map(k=>b.hi[k]-b.lo[k]),ax=r.indexOf(Math.max(...r));b.a.sort((x,y)=>ch(x,ax)-ch(y,ax));
+    let half=b.n/2,acc=0,cut=1;for(let i=0;i<b.a.length-1;i++){acc+=H[b.a[i]];if(acc>=half){cut=i+1;break;}}
+    boxes.splice(bi,1,box(b.a.slice(0,cut)),box(b.a.slice(cut)));}
+  const pal=new Uint8Array(768),P=[];boxes.forEach((b,i)=>{let r=0,g=0,bl=0,n=0;for(const c of b.a){const w=H[c];r+=((c>>10)*8+4)*w;g+=(((c>>5)&31)*8+4)*w;bl+=((c&31)*8+4)*w;n+=w;}
+    P.push([r/n,g/n,bl/n]);pal[i*3]=r/n;pal[i*3+1]=g/n;pal[i*3+2]=bl/n;});
+  const map=new Int16Array(32768).fill(-1);
+  const near=c=>{const r=(c>>10)*8+4,g=((c>>5)&31)*8+4,b=(c&31)*8+4;let bi=0,bd=1e9;for(let i=0;i<P.length;i++){const p=P[i],d=(p[0]-r)*(p[0]-r)*.3+(p[1]-g)*(p[1]-g)*.59+(p[2]-b)*(p[2]-b)*.11;if(d<bd){bd=d;bi=i;}}return map[c]=bi;};
+  return{pal,index:d=>{const o=new Uint8Array(d.length>>2);for(let i=0,j=0;i<d.length;i+=4,j++){const c=(d[i]>>3)<<10|(d[i+1]>>3)<<5|d[i+2]>>3;const m=map[c];o[j]=m<0?near(c):m;}return o;}};}
+function lgGifLzw(ind,out){let size=9,next=258,acc=0,bits=0,blk=[];const dict=new Map();
+  const put=b=>{blk.push(b);if(blk.length===255){out.push(255,...blk);blk=[];}};
+  const emit=c=>{acc|=c<<bits;bits+=size;while(bits>=8){put(acc&255);acc>>>=8;bits-=8;}};
+  out.push(8);emit(256);let pre=ind[0];
+  for(let i=1;i<ind.length;i++){const k=ind[i],key=pre<<8|k,v=dict.get(key);if(v!==undefined){pre=v;continue;}
+    emit(pre);if(next===4096){emit(256);dict.clear();size=9;next=258;}else{if(next>=(1<<size))size++;dict.set(key,next++);}pre=k;}
+  emit(pre);emit(257);if(bits>0)put(acc&255);if(blk.length)out.push(blk.length,...blk);out.push(0);}
+function lgGifSave(blob,name){const f=typeof File==='function'?new File([blob],name,{type:'image/gif'}):null;
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)){navigator.share({files:[f]}).catch(()=>{});return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+function lgGif(){
+  if(LG.gifP!=null)return;
+  if(LG.gifBlob){const b=LG.gifBlob;LG.gifBlob=null;lgGifSave(b,LG.gifName);LG.gifT=1.6;ui('uiOk');return;}   // phones: the second tap shares it (Save Image)
+  try{const s=LG.set,spd=LG_SPD[s.speed|0],pix=!!s.pix;
+    // one full loop: a whole turn (FULL), one sway cycle (SWAY), or 3 seconds of glow (OFF)
+    const dur=s.spin===2?6.2832/.9/spd:s.spin===1?6/spd:3;
+    let delay=6,n=Math.round(dur/(delay/100));if(n>150){delay=Math.ceil(dur*100/150);n=Math.round(dur/(delay/100));}
+    const gw=LG_VIEW[2],gh=LG_VIEW[3],w=pix?gw*2:480,h=pix?gh*2:Math.round(480*gh/gw);
+    const [rc,rcx]=mk(pix?gw:w,pix?gh:h),[oc,ocx]=mk(w,h);ocx.imageSmoothingEnabled=false;
+    const t0=LG.t,st0=LG.st||0;
+    const frame=i=>{const lt=LG.t,ls=LG.st;LG.gifFull=s.spin===2;LG.t=t0+i*dur/n;LG.st=st0+(s.spin?i*dur/n*spd:0);try{lgRender(rcx,rc.width,rc.height,LG.t);}finally{LG.t=lt;LG.st=ls;LG.gifFull=false;}
+      ocx.setTransform(1,0,0,1,0,0);ocx.drawImage(rc,0,0,w,h);return ocx.getImageData(0,0,w,h).data;};
+    const samp=[];for(let i=0;i<n;i+=Math.max(1,Math.floor(n/10)))samp.push(frame(i));
+    const Q=lgGifQuant(samp),out=[];
+    const u16=v=>out.push(v&255,v>>8);
+    out.push(71,73,70,56,57,97);u16(w);u16(h);out.push(0xF7,0,0);for(const v of Q.pal)out.push(v);
+    out.push(0x21,0xFF,11,78,69,84,83,67,65,80,69,50,46,48,3,1,0,0,0);   // loop forever
+    const parts=[];let i=0;LG.gifP=0;
+    const step=()=>{try{const end=Math.min(n,i+3);for(;i<end;i++){out.push(0x21,0xF9,4,4,delay&255,delay>>8,0,0,0x2C,0,0,0,0);u16(w);u16(h);out.push(0);lgGifLzw(Q.index(frame(i)),out);
+          parts.push(new Uint8Array(out));out.length=0;}
+        LG.gifP=i/n;if(i<n){setTimeout(step,0);return;}
+        parts.push(new Uint8Array([0x3B]));const blob=new Blob(parts,{type:'image/gif'});LG.gifP=null;
+        LG.gifName='OnyxGarments-'+LG_LOGOS[s.logo].replace(/[^A-Za-z0-9]+/g,'-')+'-loop.gif';
+        if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&navigator.canShare){LG.gifBlob=blob;ui('uiOk');}   // needs a fresh tap to share
+        else{lgGifSave(blob,LG.gifName);LG.gifT=1.6;ui('uiOk');}}
+      catch(e){LG.gifP=null;}};
+    setTimeout(step,0);ui('uiMove');}catch(e){LG.gifP=null;}}
 // ---- the LOGO LAB title, drawn sharp on its own little canvas above the view
 const LG_TITLE=[64,2,192,27];
 function lgTitleCanvas(){if(LG.tc)return LG.tc;const c=document.createElement('canvas');c.id='logolabtitle';c.setAttribute('aria-hidden','true');
@@ -6385,7 +6438,7 @@ function lgRoom(t){const gl=LG_GLOW[LG.set.glow][1]||'255,94,232';
   const v=ctx.createRadialGradient(160,H*.45,H*.3,160,H*.45,H*.95);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=v;ctx.fillRect(0,0,320,H);}
 // ---- the 3D scene (same look as the web versions of the logos)
 function lgRender(c,Wc,Hc,t){
-  const s=LG.set,logo=s.logo,T=lgTex(),st=LG.st||0,loop=st/6*6.283,gl=lgG();
+  const s=LG.set,logo=s.logo,T=lgTex(),st=LG.st||0,loop=LG.gifFull?st*.9:st/6*6.283,gl=lgG();
   const auto=s.spin===2?st*.9:s.spin===1?Math.sin(loop)*.55:0,th=auto+LG.yaw,ph=(s.spin?Math.sin(loop*2)*.08:0)+LG.pitch+.04;
   const cT=Math.cos(th),sT=Math.sin(th),cP=Math.cos(ph),sP=Math.sin(ph),fl=lgNeon(t),F=logo?2400:1400;
   c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;c.imageSmoothingEnabled=!s.pix;
@@ -6431,7 +6484,7 @@ function lgPlace(alpha){const c=lgCanvas(),r=cv.getBoundingClientRect(),sx=r.wid
   c.style.opacity=String(alpha);return [iw,ih];}
 // ---- the room (drawn by the game in its pixel style)
 function drawLogos(dt){
-  LG.t+=dt;LG.st=(LG.st||0)+dt*LG_SPD[LG.set.speed|0];if(LG.shotT>0)LG.shotT-=dt;lgRoom(LG.t);
+  LG.t+=dt;LG.st=(LG.st||0)+dt*LG_SPD[LG.set.speed|0];if(LG.shotT>0)LG.shotT-=dt;if(LG.gifT>0)LG.gifT-=dt;lgRoom(LG.t);
   const [vx,vy,vw,vh]=LG_VIEW;px(vx-1,vy-1,vw+2,vh+2,'#ff5ee8');px(vx,vy,vw,vh,'#05030c');
   // right stick spins it (controllers); arrows are for the panel
   try{const ps=navigator.getGamepads?navigator.getGamepads():[];for(const p of ps){if(!p||!p.connected)continue;const ax=p.axes[2]||0,ay=p.axes[3]||0;
@@ -6512,7 +6565,7 @@ while(LG.set.mats.length<3)LG.set.mats.push(5);
 if(!(LG.set.logo>=0&&LG.set.logo<3))LG.set.logo=0;
 const LGT={key:'',sd:null,sl:null,face:null};
 function lgTruth(c,Wc,Hc,t){
-  const s=LG.set,im=LG.img.truth,st=LG.st||0,loop=st/6*6.283,gl=lgG();
+  const s=LG.set,im=LG.img.truth,st=LG.st||0,loop=LG.gifFull?st*.9:st/6*6.283,gl=lgG();
   lgBG(c,Wc,Hc,t);c.imageSmoothingEnabled=!s.pix;
   if(!LG.img.truthOk){return;}
   const M=LG_MATS[s.mats[2]],key=s.mats[2];
