@@ -2266,17 +2266,18 @@ function setApply(k){if(k==='mus'){MU.vol=SET.mus*10;try{if(MU.w)MU.w.setVolume(
 function setAdj(i,d){const r=SETROWS[i];if(r.t==='vol'){SET[r.k]=Math.max(0,Math.min(10,SET[r.k]+d));setApply(r.k);}else if(r.t==='tog'){SET[r.k]=SET[r.k]?0:1;setApply(r.k);}}
 function setChoose(){const r=SETROWS[SETV.sel];if(r.t==='go'){SETV.ret='settings';pview='controls';}else setAdj(SETV.sel,r.t==='vol'?1:0);}
 function setKey(code){const n=SETROWS.length;if(code==='ArrowUp')SETV.sel=(SETV.sel+n-1)%n;if(code==='ArrowDown')SETV.sel=(SETV.sel+1)%n;if(code==='ArrowLeft')setAdj(SETV.sel,-1);if(code==='ArrowRight')setAdj(SETV.sel,1);}
-function setTap(x,y){for(let i=0;i<SETROWS.length;i++){const yy=40+i*26;if(y>=yy&&y<yy+24&&SETROWS[i].t==='diff'){SETV.sel=i;setAdj(i,x<(178+W-34)/2?-1:1);return;}if(y>=yy&&y<yy+24&&x>16&&x<W-16){SETV.sel=i;const r=SETROWS[i];if(r.t==='vol'){if(x<150)return;setAdj(i,x<205?-1:x>W-50?1:Math.round((x-205)/(W-50-205)*10)-SET[r.k]);}else setChoose();return;}}}
+function setTap(x,y){for(let i=0;i<SETROWS.length;i++){const yy=40+i*SRH();if(y>=yy&&y<yy+SRH()-2&&(SETROWS[i].t==='diff'||SETROWS[i].t==='xm')){SETV.sel=i;setAdj(i,x<(178+W-34)/2?-1:1);return;}if(y>=yy&&y<yy+SRH()-2&&x>16&&x<W-16){SETV.sel=i;const r=SETROWS[i];if(r.t==='vol'){if(x<150)return;setAdj(i,x<205?-1:x>W-50?1:Math.round((x-205)/(W-50-205)*10)-SET[r.k]);}else setChoose();return;}}}
 function drawSettings(){ctx.imageSmoothingEnabled=false;ctx.drawImage(PSNAP,-VOFF,0);ctx.fillStyle='rgba(8,3,22,.94)';ctx.fillRect(0,0,W,H);
   prr(76,12,16,16,4,'#8e8e93');{const cx=84,cy=20;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.fill();for(let k=0;k<8;k++){const a=k*.785;px(Math.round(cx+Math.cos(a)*5)-1,Math.round(cy+Math.sin(a)*5)-1,2,2,'#ffffff');}ctx.fillStyle='#8e8e93';ctx.beginPath();ctx.arc(cx,cy,1.6,0,7);ctx.fill();}
   T('SETTINGS',98,24,8,'#ffffff','left');px(8,33,W-16,1,'#8e8e93');
-  SETROWS.forEach((r,i)=>{const y=40+i*26,s=i===SETV.sel;px(16,y,W-32,24,s?'rgba(255,255,255,.10)':'rgba(255,255,255,.04)');if(s){px(16,y,2,24,'#ff5ee8');}
+  SETROWS.forEach((r,i)=>{const y=40+i*SRH(),s=i===SETV.sel;px(16,y,W-32,SRH()-2,s?'rgba(255,255,255,.10)':'rgba(255,255,255,.04)');if(s){px(16,y,2,SRH()-2,'#ff5ee8');}
     T(r.l,26,y+15,8,s?'#ffffff':'#c8c4e0','left');
     if(r.t==='vol'){const v=SET[r.k],x0=205,x1=W-50;T('-',190,y+15,8,s?'#ff5ee8':'#6a5a98','center');T('+',W-34,y+15,8,s?'#ff5ee8':'#6a5a98','center');
       for(let k=0;k<10;k++){const bx=x0+Math.round(k*(x1-x0)/10),on=k<v;px(bx,y+8,Math.round((x1-x0)/10)-2,8,on?(r.k==='mus'?'#ff5500':'#4dff6a'):'#2a2450');}
       T(v===0?'OFF':String(v*10),170,y+15,8,v?'#ffffff':'#7a6aa0','right');}
     else if(r.t==='tog'){const on=SET[r.k];prr(W-62,y+6,28,12,6,on?'#34c759':'#3a3458');ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(on?W-40:W-56,y+12,5,0,7);ctx.fill();T(on?'ON':'OFF',W-70,y+15,8,on?'#9dffa0':'#7a6aa0','right');}
     else if(r.t==='diff')diffDrawRow(r,y,s);
+    else if(r.t==='xm')xmDrawRow(r,y,s);
     else T('>',W-34,y+15,8,s?'#ffffff':'#7a6aa0','center');});
   const p=PR('UP/DOWN: PICK   LEFT/RIGHT: CHANGE   ESC: BACK','[LS]: PICK + CHANGE   [B] BACK','TAP A ROW  -  TAP THE BAR TO SET IT');TP(p,CX,H-12,8,'#6a5a98','center');
   if(INPUT==='touch'||/iP(hone|ad)/.test(navigator.userAgent))T('IPHONE: MUSIC VOLUME FOLLOWS THE PHONE',CX,H-24,8,'#4a3a78','center');}
@@ -3964,6 +3965,57 @@ function ho4Front(){if(!ho4On())return;const FY=hoFY(),t=G,Z=LEVEL.zoom||1,VW=Ma
   ctx.restore();}
 {const _f=ln42Front;ln42Front=function(){_f();ho4Front();};}
 /*HOST4BEND*/
+
+/*XMAS*/
+function SRH(){return SETROWS.length>6?22:26;}
+// ================= HOLIDAY MODE: falling snow, snow on every platform top, string lights along the edges and
+//   light strands swagged across the sky. Settings > HOLIDAY LIGHTS: AUTO (Dec 1 - Jan 6) / ON / OFF.
+//   Indoor maps (the crib, the mall, Center Stage) get the lights but no snow. =================
+if(SET.xmas==null)SET.xmas='auto';
+{const ci=SETROWS.findIndex(r=>r.k==='ctl');SETROWS.splice(ci<0?SETROWS.length:ci,0,{k:'xmas',l:'HOLIDAY LIGHTS',t:'xm'});}
+const xmOn=()=>{const v=SET.xmas;if(v==='on')return true;if(v==='off')return false;const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6);};
+const xmIndoor=()=>!!(LEVEL&&(LEVEL.ln41||LEVEL.ln42||LEVEL.ln43||LEVEL.ln4b||CUR==='crib'));
+{const _a=setAdj;setAdj=function(i,d){const r=SETROWS[i];if(r&&r.t==='xm'){const o=['auto','on','off'];let k=Math.max(0,o.indexOf(SET.xmas));k=(k+(d<0?2:1))%3;SET.xmas=o[k];setSave();try{sfx('tick',.6);}catch(e){}return;}return _a(i,d);};}
+function xmDrawRow(r,y,s){const v=SET.xmas,lab={auto:'AUTO (DECEMBER)',on:'ON',off:'OFF'}[v]||'AUTO',col=v==='off'?'#7a6aa0':xmOn()?'#ff5e6a':'#ffffff';
+  T('<',178,y+15,8,s?'#ff5ee8':'#6a5a98','center');T('>',W-34,y+15,8,s?'#ff5ee8':'#6a5a98','center');T(lab,Math.round((178+W-34)/2),y+15,8,col,'center');
+  if(xmOn()){const c=['#ff3b4a','#3bff6a','#ffd23b','#3bb8ff'];for(let k=0;k<4;k++)px(Math.round((178+W-34)/2)-12+k*7,y+19,3,2,Math.floor(G*3+k)%4===0?'#ffffff':c[k]);}}
+// ---- where the snow sits: every solid or one-way tile with open air above it, grouped into runs
+const XM={key:'',runs:[],flakes:[],lastG:0};
+function xmRuns(){const key=CUR+'|'+s0+'|'+MW+'x'+MH;if(XM.key===key)return XM.runs;XM.key=key;const R=[];
+  for(let y=1;y<MH;y++){let st=-1;for(let x=0;x<=MW;x++){const top=x<MW&&SOLID[y*MW+x]&&!SOLID[(y-1)*MW+x];
+      if(top&&st<0)st=x;if(!top&&st>=0){if(x-st>=2)R.push({x:st,y,w:x-st,ow:SOLID[y*MW+st]===2});st=-1;}}}
+  XM.runs=R;return R;}
+const xmH=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177;return ((h^(h>>>16))>>>0)/4294967296;};
+const XMC=['#ff3b4a','#3bff6a','#ffd23b','#3bb8ff','#ff6be0'];
+function xmBack(){if(!xmOn()||!LEVEL)return;const Z=LEVEL.zoom||1,VW=W/Z,VH=H/Z,u=1/Z,t=G,inside=xmIndoor();
+  // light strands across the sky (outdoor maps), slow parallax
+  if(!inside){for(let k=0;k<2;k++){const par=.35+k*.15,span=150*u,y0=(10+k*16)*u,off=((camX*par)%span+span)%span;
+    for(let s=-1;s<VW/span+1;s++){const x0=s*span-off,sag=(12+k*4)*u;ctx.strokeStyle='rgba(30,20,40,.85)';ctx.lineWidth=Math.max(1,u);ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(x0+span/2,y0+sag*2,x0+span,y0);ctx.stroke();
+      const nb=9;for(let b=1;b<nb;b++){const q=b/nb,bx=x0+span*q,by=y0+sag*4*q*(1-q)+1.5*u,ci=(b+s*3+k)%5,on=Math.sin(t*2.2+b*1.7+s*.9+k)>-.55;
+        if(on){ctx.globalAlpha=.25;px(Math.round(bx-2*u),Math.round(by-1*u),Math.ceil(5*u),Math.ceil(5*u),XMC[ci]);ctx.globalAlpha=1;}px(Math.round(bx-u),Math.round(by),Math.ceil(2*u),Math.ceil(3*u),on?XMC[ci]:'#3a2a40');}}}ctx.lineWidth=1;}
+  const runs=xmRuns(),x0=camX-8,x1=camX+VW+8,y0=camY-8,y1=camY+VH+8;
+  for(const r of runs){const rx=r.x*TS,rw=r.w*TS,ry=r.y*TS;if(rx+rw<x0||rx>x1||ry<y0||ry>y1)continue;const sx=rx-camX,sy=ry-camY+FO(ry);
+    // snow cap with lumps and a few icicles (indoors: skip the snow, keep the lights)
+    if(!inside){const th=Math.max(2,Math.round(2*u));px(Math.round(sx),Math.round(sy-th),Math.round(rw),th,'#eef4ff');px(Math.round(sx),Math.round(sy),Math.round(rw),Math.max(1,Math.round(u)),'#b8c8f0');
+      for(let i=0;i<r.w;i++){const h=xmH(r.x+i,r.y);if(h<.45)px(Math.round(sx+i*TS+h*TS),Math.round(sy-th-Math.max(1,Math.round(u))),Math.ceil(TS*.7),Math.max(1,Math.round(u)),'#ffffff');
+        if(h>.9&&!r.ow)px(Math.round(sx+i*TS+TS/2),Math.round(sy+u),Math.max(1,Math.round(u)),Math.round((2+h*4)*u),'#cfe4ff');}}
+    // string lights hung just under the edge, sagging between hooks
+    if(r.w<4)continue;const hook=Math.max(TS*4,34*u),n=Math.max(1,Math.round(rw/hook)),seg=rw/n,sag=5*u,ly=sy+(r.ow?2:3)*u;
+    ctx.strokeStyle='rgba(20,14,30,.9)';ctx.lineWidth=Math.max(1,u*.8);ctx.beginPath();
+    for(let k=0;k<n;k++){const a=sx+k*seg;ctx.moveTo(a,ly);ctx.quadraticCurveTo(a+seg/2,ly+sag*2,a+seg,ly);}ctx.stroke();ctx.lineWidth=1;
+    for(let k=0;k<n;k++){const a=sx+k*seg,nb=Math.max(2,Math.round(seg/(8*u)));for(let b=0;b<nb;b++){const q=(b+.5)/nb,bx=a+seg*q;if(bx<-4||bx>VW+4)continue;const by=ly+sag*4*q*(1-q),ci=(r.x+k*7+b)%5,
+        on=Math.sin(t*(2+(ci%3)*.6)+b*1.3+k*2.1+r.y)>-.6;if(on){ctx.globalAlpha=.22;px(Math.round(bx-2*u),Math.round(by-u),Math.ceil(5*u),Math.ceil(5*u),XMC[ci]);ctx.globalAlpha=1;}
+        px(Math.round(bx-u*.75),Math.round(by),Math.max(1,Math.ceil(1.6*u)),Math.max(2,Math.ceil(2.5*u)),on?XMC[ci]:'#3a2a40');}}}}
+function xmFront(){if(!xmOn()||!LEVEL||xmIndoor())return;const Z=LEVEL.zoom||1,dt=Math.min(.05,Math.max(0,G-XM.lastG));XM.lastG=G;
+  if(!XM.flakes.length)for(let i=0;i<110;i++)XM.flakes.push({x:Math.random()*W,y:Math.random()*H,z:.35+Math.random()*.65,p:Math.random()*6.28});
+  // screen-space snow so it looks the same at any zoom; near flakes drift with the camera more than far ones
+  ctx.save();ctx.scale(1/Z,1/Z);const cx=camX*Z,cyy=camY*Z;if(XM.cx==null){XM.cx=cx;XM.cy=cyy;}const dcx=cx-XM.cx,dcy=cyy-XM.cy;XM.cx=cx;XM.cy=cyy;
+  for(const f of XM.flakes){f.y+=(14+f.z*26)*dt-dcy*f.z*.6;f.x+=Math.sin(G*1.3+f.p)*8*dt*f.z-dcx*f.z*.6;if(f.y>H+3){f.y=-3;f.x=Math.random()*W;}if(f.y<-4)f.y=H+2;f.x=((f.x%W)+W)%W;
+    const s=f.z>.8?2:1;ctx.globalAlpha=.45+f.z*.5;px(Math.round(f.x),Math.round(f.y),s,s,'#ffffff');}
+  ctx.globalAlpha=1;ctx.restore();}
+{const _b=artFX;artFX=function(){_b();xmBack();};}
+{const _f=truWorld;truWorld=function(){_f();xmFront();};}
+/*XMASEND*/
 
 /*ACT2JS*/
 // ================= ACT 2 MAP: the wall of screens.  + the channel-change animation that plays whenever you switch acts =================
