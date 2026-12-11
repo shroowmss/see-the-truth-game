@@ -920,7 +920,7 @@ function l12Life(){const S=.78,X=x=>x*S-camX,Y=y=>y*S-camY,dt=DT,ox=P.x/S,oy=P.y
   {const k=G-L12L.alarm;if(k<3){const on=Math.floor(k*6)%2;if(on){glow(1531,522,22,'255,170,60',.8);glow(1577,522,22,'255,170,60',.8);glow(1437,512,16,'255,200,120',.6);}box(1522,519,18,6,on?'#ffe0a0':'#7a3a1a',.9);box(1569,519,16,6,on?'#ffe0a0':'#7a3a1a',.9);}}
 }
 function drawStageBG(dt){
-  if(LEVEL.art){px(0,0,W,H,'#04041a');return;}
+  if(LEVEL.art){if(hdOn()){ctx.clearRect(0,0,W,H);hdDraw();}else px(0,0,W,H,'#04041a');return;}
   if(!SBG)SBG=buildStageBG();const L=SBG;
   sky();drawStars(G);
   // the eye in the sky — a faint, distant echo of the title emblem
@@ -969,8 +969,8 @@ function drawPlay(dt){
   const ts=G-s0;if(!LV){initSolid();buildLevel();}if(HS>0){HS-=dt;for(const k of ['KeyZ','Space'])if(hit[k])P.buf=(P.buf||'')+k+',';}else{if(P.buf){for(const k of P.buf.split(','))if(k)hit[k]=1;P.buf='';}if(!won&&!OVER&&!bossHold()&&!R13.end&&!CRIB.tw&&!CRIB.look&&!CRIB.talk){RUN.t+=dt;updatePlayer(dt);}}
   if(!OVER)bossUpdate(dt);if(!OVER&&!won){r13Update(dt);cribUpdate(dt);d21Update(dt);d22Update(dt);d23Update(dt);skbUpdate(dt);rrUpdate(dt);lnUpdate(dt);ln42Update(dt);}updateCam(dt);bossCam(dt);if(shakeT>0){shakeT-=dt;if(!SET||SET.shake){camX+=Math.round((rnd()-.5)*5);camY+=Math.round((rnd()-.5)*4);}}
   drawStageBG(dt);const ZM=LEVEL.zoom||1;
-  if(ZM!==1&&LVZ){ctx.drawImage(LVZ,Math.round(camX*ZM),Math.round((camY+8)*ZM),W,H,0,0,W,H);ctx.save();ctx.scale(ZM,ZM);ctx.imageSmoothingEnabled=true;}
-  else ctx.drawImage(LV,camX,camY+8,W,H,0,0,W,H);
+  if(ZM!==1&&LVZ){ctx.drawImage(hdOn()&&HD.lvzo?HD.lvzo:LVZ,Math.round(camX*ZM),Math.round((camY+8)*ZM),W,H,0,0,W,H);ctx.save();ctx.scale(ZM,ZM);ctx.imageSmoothingEnabled=true;}
+  else ctx.drawImage(hdOn()?HD.lvo:LV,camX,camY+8,W,H,0,0,W,H);
   artFX();r13Back();cribBack();d21Back();d22Back();d23Back();skbBack();rrBack();lnBack();ln42Back();
   drawHints();
   drawChecks();if(LEVEL.lifa)spr('lifa',G,LEVEL.lifa[0]*TS-camX,LEVEL.lifa[1]*TS-camY+2,0,0);if(LEVEL.lighter&&!(CUR==='1-2'&&BOSS.took))drawLighter(LEVEL.lighter[0]*TS-camX,LEVEL.lighter[1]*TS-camY);
@@ -3888,7 +3888,7 @@ function ho4Front(){if(!ho4On())return;const FY=hoFY(),t=G,Z=LEVEL.zoom||1,VW=Ma
 /*HOST4BEND*/
 
 /*XMAS*/
-function SRH(){return SETROWS.length>6?22:26;}
+function SRH(){const n=SETROWS.length;return n<=6?26:n===7?22:19;}
 // ================= HOLIDAY MODE: falling snow, snow on every platform top, string lights along the edges and
 //   light strands swagged across the sky. Settings > HOLIDAY LIGHTS: AUTO (Dec 1 - Jan 6) / ON / OFF.
 //   Indoor maps (the crib, the mall, Center Stage) get the lights but no snow. =================
@@ -3937,6 +3937,50 @@ function xmFront(){if(!xmOn()||!LEVEL||xmIndoor())return;const Z=LEVEL.zoom||1,d
 {const _b=artFX;artFX=function(){_b();xmBack();};}
 {const _f=truWorld;truWorld=function(){_f();xmFront();};}
 /*XMASEND*/
+
+/*HDART*/
+// ================= HD MAPS: the level art gets its own full-resolution layer behind the game canvas, drawn from the
+//   original map files (loaded on demand from art/), so maps show their real detail instead of being squeezed into
+//   the 224-pixel-tall pixel canvas. Characters, effects and the HUD stay on the pixel canvas on top.
+//   Until a map's HD file has loaded (or on levels without one) the embedded art is used as before. =================
+const HD_FILES={};['l12','l13','l14','l15','l21','l22','l23','l2b','l31','l32','l33','l3b','l41','l42','l4b','lcrib'].forEach(k=>HD_FILES[k]='art/'+k+'.webp');
+const HD={img:{},want:{},cv:null,x:null,css:'',drew:0,shown:0,ov:null,lvo:null,lvzo:null};
+if(SET.hd==null)SET.hd=1;
+{const ci=SETROWS.findIndex(r=>r.k==='ctl');SETROWS.splice(ci<0?SETROWS.length:ci,0,{k:'hd',l:'HD MAPS',t:'tog'});}
+function hdLoad(k){if(!k||HD.img[k]||HD.want[k]||!HD_FILES[k])return;HD.want[k]=1;const im=new Image();
+  im.onload=()=>{HD.img[k]=im;if(LEVEL&&LEVEL.art===k)LV=null;};im.onerror=()=>{HD.want[k]=0;};im.src=HD_FILES[k]+'?v='+(typeof BUILD!=='undefined'?BUILD:'1');}
+const hdReady=()=>!!(SET.hd&&LEVEL&&LEVEL.art&&HD.img[LEVEL.art]&&scene==='play'&&!paused);
+const hdOn=()=>hdReady()&&HD.ov===LV&&!!LV&&!(CUR==='3-1'&&typeof RRT!=='undefined'&&RRT.anom&&(RRT.anom.k==='door'||RRT.anom.k==='sun'));
+// the level canvas minus the art: crates and found secrets only
+{const _b=buildLevel;buildLevel=function(){_b();HD.ov=null;if(!LEVEL.art)return;hdLoad(LEVEL.art);if(!HD.img[LEVEL.art])return;
+  const Z=LEVEL.zoom||1;let o=LV;
+  if(Z===1){const [c,x]=mk(LV.width,LV.height);const f=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h);};
+    for(const [cx,cy,cw,ch] of LEVEL.crates||[])for(let j=0;j<ch;j++)for(let i=0;i<cw;i++){const X=(cx+i)*TS,Y=(cy+j)*TS+8;
+      f(X,Y,16,16,'#7a4a1c');f(X+1,Y+1,14,14,'#a8682a');f(X+1,Y+1,14,1,'#d89a4a');f(X+1,Y+14,14,1,'#5a3410');f(X+3,Y+7,10,2,'#5a3410');f(X+7,Y+3,2,10,'#5a3410');f(X,Y,16,1,'#ff9be8');}
+    for(const s of secrets)if(s.open)for(const [rx,ry,rw,rh] of s.rects){const X=rx*TS,Y=ry*TS+8;f(X,Y,rw*TS,rh*TS,'#2a1660');f(X+2,Y+2,rw*TS-4,rh*TS-4,'#3b1f82');f(X,Y,rw*TS,2,'#8ff0ff');f(X,Y+2,rw*TS,1,'#2fd8ff');}
+    o=c;HD.lvzo=null;}
+  else{const [c,x]=mk(Math.round(LV.width*Z),Math.round(LV.height*Z));x.imageSmoothingEnabled=true;x.drawImage(LV,0,0,c.width,c.height);HD.lvzo=c;}
+  HD.lvo=o;HD.ov=LV;};}
+function hdLayer(){if(HD.cv)return;const c=document.createElement('canvas');c.id='hdbg';c.setAttribute('aria-hidden','true');
+  Object.assign(c.style,{position:'fixed',zIndex:'-1',pointerEvents:'none',imageRendering:'auto',display:'none',left:'0',top:'0'});document.body.appendChild(c);HD.cv=c;HD.x=c.getContext('2d');}
+function hdDraw(){hdLayer();const im=HD.img[LEVEL.art],emb=IMG[LEVEL.art];if(!im||!emb||!emb.width)return;
+  const r=cv.getBoundingClientRect(),dpr=Math.min(2,Math.max(1,devicePixelRatio||1)),iw=Math.max(1,Math.round(r.width*dpr)),ih=Math.max(1,Math.round(r.height*dpr));
+  const css=r.left.toFixed(1)+'|'+r.top.toFixed(1)+'|'+r.width.toFixed(1)+'|'+r.height.toFixed(1);
+  if(css!==HD.css){HD.css=css;Object.assign(HD.cv.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});}
+  if(HD.cv.width!==iw||HD.cv.height!==ih){HD.cv.width=iw;HD.cv.height=ih;}
+  if(!HD.shown){HD.cv.style.display='block';HD.shown=1;}HD.drew=1;
+  const x=HD.x,Z=LEVEL.zoom||1,k=(LEVEL.artK||2)*emb.width/im.width,s=iw/cv.width,u=Z*k*s; // device px per HD art px
+  x.setTransform(1,0,0,1,0,0);x.fillStyle='#04041a';x.fillRect(0,0,iw,ih);const sm=u<1.5||SET.hdSmooth;x.imageSmoothingEnabled=sm;if(sm)x.imageSmoothingQuality='high';
+  // world (camX, camY) is the top-left of the view; art pixel (0,0) sits at world (0,0)
+  let sx=camX/k,sy=camY/k,sw=iw/u,sh=ih/u,dx=0,dy=0;
+  if(sx<0){dx=-sx*u;sw+=sx;sx=0;}if(sy<0){dy=-sy*u;sh+=sy;sy=0;}
+  if(sx+sw>im.width)sw=im.width-sx;if(sy+sh>im.height)sh=im.height-sy;
+  if(sw>0&&sh>0)x.drawImage(im,sx,sy,sw,sh,dx,dy,sw*u,sh*u);}
+// hide the layer on any frame that didn't draw it (menus, pause, levels without HD art)
+{const _e=fsEnd;fsEnd=function(){_e();if(HD.cv&&HD.shown&&!HD.drew){HD.cv.style.display='none';HD.shown=0;}HD.drew=0;};}
+// the pause snapshot needs the HD layer underneath
+{const _p=setPause;setPause=function(on){const was=paused,hd=HD.shown&&HD.cv;_p(on);if(on&&!was&&paused&&hd){const [c,x]=mk(PSNAP.width,PSNAP.height);x.imageSmoothingEnabled=true;x.drawImage(HD.cv,0,0,c.width,c.height);x.drawImage(PSNAP,0,0);PSNAP=c;}};}
+/*HDARTEND*/
 
 /*ACT2JS*/
 // ================= ACT 2 MAP: the wall of screens.  + the channel-change animation that plays whenever you switch acts =================
