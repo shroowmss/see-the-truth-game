@@ -4115,6 +4115,40 @@ function pcScreen(){if(!cribOn())return;const K=.78,[ax,ay,aw,ah]=PC.scr,x0=Math
 {const _s=setPause;setPause=function(v){if(v&&PC.el)return;return _s.apply(this,arguments);};}
 /*CRIBPCEND*/
 
+/*CRIBFX*/
+// ================= THE CRIB, alive: the living-room TV cuts between shows and throws its light on the couch, the studio DAW plays
+//   (playhead + meters), the lava lamp breathes, the city in both windows twinkles with a plane going by, and the studio neon buzzes. =================
+const CFX={tv:[818,476,60,64],daw:[674,244,58,26],dawS:[648,235,92,45],lava:[537,291],win:[[465,435,225,90],[1806,168,150,80]],neon:[480,184,440,5],
+  cols:['#5b7cff','#ff5ee8','#3fe0c8','#ffb347','#9b6bff','#ff4d6d','#7fd4ff']};
+function cribFX(){if(!cribOn())return;const K=.78,X=x=>Math.round(x*K-camX),Y=y=>Math.round(y*K-camY),t=G,Z=LEVEL.zoom||1,VW=W/Z,VH=H/Z,vis=(x,w)=>X(x+w)>-40&&X(x)<VW+40;
+  // ---- TV: a new "shot" every couple of seconds, a quick static burst on some cuts, light on the room
+  {const [x,y,w,h]=CFX.tv;if(vis(x-160,w+320)){const cut=Math.floor(t/2.6),ph=t-cut*2.6,c=CFX.cols[Math.floor(rrfH(cut,7)*CFX.cols.length)],sx=X(x),sy=Y(y),sw=Math.round(w*K),sh=Math.round(h*K);
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.16+.06*Math.sin(t*9+cut);ctx.fillStyle=c;ctx.fillRect(sx,sy,sw,sh);
+    // a shape that moves across the screen in each shot (a figure, a car, a ball… it's a TV)
+    const mx=sx+Math.round(((ph/2.6)*(rrfH(cut,2)<.5?1:-1)+(rrfH(cut,2)<.5?0:1))*sw);ctx.globalAlpha=.35;px(mx-2,sy+Math.round(sh*(.45+rrfH(cut,4)*.3)),4,Math.round(4+rrfH(cut,5)*5),'#ffffff');
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    if(ph<.14&&rrfH(cut,9)<.45){for(let i=0;i<70;i++){const u=rrfH(i,Math.floor(t*40)),v=rrfH(Math.floor(t*40),i+3);ctx.globalAlpha=.6;px(sx+Math.floor(u*sw),sy+Math.floor(v*sh),1,1,i%2?'#ffffff':'#2a2440');}ctx.globalAlpha=1;}
+    // light spill across the floor, the table and the chairs
+    const cx=sx+sw/2,cy=sy+sh/2,r=150*K;ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(cx,cy,4,cx,cy+20,r);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.globalAlpha=.07+.03*Math.sin(t*7+cut)+(ph<.14?.04:0);ctx.fillStyle=g;ctx.fillRect(cx-r,cy-r*.6,r*2,r*1.6);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}}
+  // ---- studio DAW: the track plays (playhead sweeps the arrangement) and the meters bounce
+  {const [x,y,w,h]=CFX.daw;if(vis(x,w)){const sx=X(x),sy=Y(y),sw=Math.round(w*K),sh=Math.round(h*K),loop=(t%4.8)/4.8,beat=Math.pow(1-((t*2.5)%1),2);
+    px(sx+Math.round(loop*sw),sy-1,1,sh+2,'#ffffff');ctx.globalAlpha=.25;px(sx+Math.round(loop*sw)-1,sy-1,1,sh+2,'#ffffff');ctx.globalAlpha=1;
+    const [ax,ay,aw,ah]=CFX.dawS,mx=X(ax+aw-9),my=Y(ay+ah-6);for(let i=0;i<3;i++){const lv=Math.max(1,Math.round((ah*K-8)*(.35+.6*beat*(.7+.3*Math.sin(t*11+i*2)))));px(mx+i*2,my-lv,1,lv,i===2?'#ffe66d':'#6dff9a');if(lv>(ah*K-8)*.85)px(mx+i*2,my-lv,1,1,'#ff4d6d');}
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.06+.05*beat;const g=ctx.createRadialGradient(sx+sw/2,sy+sh/2,2,sx+sw/2,sy+sh/2,60*K);g.addColorStop(0,'#7f9cff');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(sx-60,sy-50,sw+120,sh+100);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}}
+  // ---- lava lamp breathing
+  {const [x,y]=CFX.lava;if(vis(x-20,40)){const cx=X(x),cy=Y(y),r=(26+4*Math.sin(t*1.3))*K;ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.16+.06*Math.sin(t*1.3);const g=ctx.createRadialGradient(cx,cy,1,cx,cy,r);g.addColorStop(0,'#ffb347');g.addColorStop(1,'rgba(255,120,40,0)');ctx.fillStyle=g;ctx.fillRect(cx-r,cy-r,r*2,r*2);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    const bb=(t*.18)%1;ctx.globalAlpha=.55;px(cx-1,Math.round(cy+6-bb*14),2,2,'#ffe0a0');ctx.globalAlpha=1;}}
+  // ---- city in the windows: lights switching on and off, and a plane blinking across now and then
+  CFX.win.forEach(([x,y,w,h],wi)=>{if(!vis(x,w))return;const sx=X(x),sy=Y(y),sw=w*K,sh=h*K;
+    for(let i=0;i<14;i++){const u=rrfH(i,wi+20),v=rrfH(wi+20,i),on=Math.sin(t*(.15+rrfH(i,wi)*.3)+i*3)>.35;if(!on)continue;const c=rrfH(i,wi+40)<.6?'#ffd27a':'#7fe8ff';
+      ctx.globalAlpha=.7;px(Math.round(sx+4+u*(sw-8)),Math.round(sy+sh*.35+v*sh*.55),1,1,c);}ctx.globalAlpha=1;
+    const per=17+wi*6,pt=(t+wi*7)%per;if(pt<7){const k=pt/7,ppx=Math.round(sx+(wi?1-k:k)*sw),ppy=Math.round(sy+sh*.18+k*3);if(Math.floor(t*3)%2)px(ppx,ppy,1,1,'#ff4d6d');else px(ppx,ppy,1,1,'#ffffff');}});
+  // ---- studio neon: every so often it buzzes out for a blink
+  {const [x,y,w,h]=CFX.neon;if(vis(x,w)){const s=Math.floor(t*12),buzz=rrfH(Math.floor(t/7),3)<.6&&(t%7)>6.4&&rrfH(s,5)<.6;if(buzz){ctx.globalAlpha=.55;px(X(x),Y(y)-1,Math.round(w*K),Math.round(h*K)+2,'#1a0a2a');ctx.globalAlpha=1;}}}}
+{const _b=cribBack;cribBack=function(){cribFX();_b();};}
+/*CRIBFXEND*/
+
 /*ACT2JS*/
 // ================= ACT 2 MAP: the wall of screens.  + the channel-change animation that plays whenever you switch acts =================
 const act2Open=()=>{try{return localStorage.getItem('stt_act2')==='1';}catch(e){return false;}};
