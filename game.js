@@ -4000,6 +4000,61 @@ function hdGlow(x,k,u,px0,py0,iw,ih){hdGlowLoad(k);const g=HDG.img[k];if(!g||SET
   x.restore();}
 /*HDARTEND*/
 
+/*RRFX*/
+// ================= THE RERUN, livelier: an old-broadcast film look over every Rerun level (grain, flicker, scratches,
+//   a VHS tracking band that rolls up the screen now and then), light beams with dust drifting through them under the
+//   stage lamps, and a studio audience in the seats whose heads bob, and all laugh together on the laugh track. =================
+const RRF={band:-1,bandT:9,scr:[],laughT:6,laugh:0,lastG:0,dust:null};
+const RR_SEATS={"3-1":[[653,87,[21,301,397,476,572,707,760,856,969,1052,1354,1566,1742,1857,1954,2064]]],"3-2":[[684,68,[17,162,245,328,412,494,567,805,890,974,1051,1142,1227,1311,1388,1556,1635,1712,1791,1869,1946]]],"3-3":[[639,69,[168,288,395,506,622,742,856,969,1078,1190,1282,1412,1518,1736,1842,1947,2073,2151]]],"3-B":[[774,80,[207,339,468,609,745,860,919,1011,1159,1297,1434,1564]],[817,93,[134,273,423,576,730,883,1041,1197,1354,1508,1650]]]};
+const rrfH=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177;return ((h^(h>>>16))>>>0)/4294967296;};
+function rrfTick(){const dt=Math.min(.05,Math.max(0,G-RRF.lastG));RRF.lastG=G;
+  RRF.bandT-=dt;if(RRF.band<0&&RRF.bandT<=0){RRF.band=0;}if(RRF.band>=0){RRF.band+=dt/1.3;if(RRF.band>1){RRF.band=-1;RRF.bandT=8+Math.random()*7;}}
+  RRF.laughT-=dt;if(RRF.laughT<=0){RRF.laugh=1.6;RRF.laughT=11+Math.random()*9;}if(RRF.laugh>0)RRF.laugh-=dt;
+  if(Math.random()<.025)RRF.scr.push({x:Math.random(),t:.1+Math.random()*.18});RRF.scr.forEach(s=>s.t-=dt);RRF.scr=RRF.scr.filter(s=>s.t>0);}
+// light beams + dust under the stage lamps (world space, behind the characters)
+function rrfBeams(X,Y,K){const L=LEVEL.rr,t=G,Z=LEVEL.zoom||1,VW=W/Z;
+  const lamps=CUR==='3-3'?L.lamps:CUR==='3-B'?[L.spot]:(L.lights||[]);
+  lamps.forEach(([x,y],i)=>{if(y>200&&CUR!=='3-B')return;const sx=X(x),sy=Y(y)+6;if(sx<-90||sx>VW+90)return;
+    const len=(CUR==='3-B'?150:120)*K/.78,w0=4,w1=(CUR==='3-B'?70:34)*K/.78,a=.05+.02*Math.sin(t*1.7+i*1.3);
+    ctx.globalCompositeOperation='lighter';const g=ctx.createLinearGradient(0,sy,0,sy+len);g.addColorStop(0,'rgba(255,220,160,'+(a*1.6).toFixed(3)+')');g.addColorStop(1,'rgba(255,220,160,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx-w0,sy);ctx.lineTo(sx+w0,sy);ctx.lineTo(sx+w1,sy+len);ctx.lineTo(sx-w1,sy+len);ctx.closePath();ctx.fill();ctx.globalCompositeOperation='source-over';
+    // dust motes turning slowly in the beam
+    for(let k=0;k<7;k++){const ph=rrfH(i,k),q=((t*(.04+ph*.05)+ph)%1),yy=sy+q*len,spread=w0+(w1-w0)*q,xx=sx+Math.sin(t*(.4+ph)+k*2)*spread*.8,al=(1-q)*.55*(.5+.5*Math.sin(t*2+k));
+      ctx.globalAlpha=Math.max(0,al);px(Math.round(xx),Math.round(yy),1,1,'#fff1d6');}ctx.globalAlpha=1;});}
+// the studio audience (backs of heads above the seat backs)
+function rrfCrowd(X,Y,K){const rows=RR_SEATS[CUR];if(!rows)return;const t=G,Z=LEVEL.zoom||1,VW=W/Z,lau=RRF.laugh>0?RRF.laugh:0;
+  const HAIR=['#140b0e','#1e1210','#2a1a12','#0e0a10','#3a2416','#24120e','#4a2c1a'];
+  rows.forEach(([y,sw,xs],ri)=>{xs.forEach((ox,k)=>{if(rrfH(k,ri+3)<.28)return;const sx=X(ox+(rrfH(k,ri)-.5)*sw*.12),base=Y(y)+1;if(sx<-20||sx>VW+20)return;
+      const r=Math.max(3,Math.round(sw*(.17+rrfH(k,ri+9)*.05)*K)),bob=lau>0?Math.round(Math.abs(Math.sin(t*14+k))*Math.max(2,r*.35)*Math.min(1,lau)):Math.round(Math.sin(t*.8+k*1.7)*.6),c=HAIR[Math.floor(rrfH(k,ri+5)*HAIR.length)];
+      // shoulders, then the back of the head, with a faint rim of stage light
+      ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(sx,base+r*.2,r*1.6,r*.7,0,Math.PI,0);ctx.fill();
+      ctx.beginPath();ctx.ellipse(sx,base-r*.9-bob,r*.85,r,0,0,6.283);ctx.fill();
+      if(rrfH(k,ri+11)<.35){ctx.beginPath();ctx.ellipse(sx,base-r*1.7-bob,r*.55,r*.45,0,0,6.283);ctx.fill();}
+      ctx.globalAlpha=.4;ctx.strokeStyle='#e8b880';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(sx,base-r*.9-bob,r*.85,r,0,Math.PI*1.15,Math.PI*1.85);ctx.stroke();ctx.globalAlpha=1;});});}
+{const _b=rrBack;rrBack=function(){if(rrOn()){rrfTick();const K=rrK(),X=x=>Math.round(x*K-camX),Y=y=>Math.round(y*K-camY);rrfBeams(X,Y,K);}_b();
+  if(rrOn()){const K=rrK(),X=x=>Math.round(x*K-camX),Y=y=>Math.round(y*K-camY);rrfCrowd(X,Y,K);}};}
+// the film look, over the whole picture (screen space, under the HUD)
+function rrfFilm(){if(!rrOn())return;const Z=LEVEL.zoom||1,t=G;ctx.save();ctx.scale(1/Z,1/Z);
+  // flicker: the whole frame breathes a touch brighter / darker like an old print
+  const fl=(rrfH(Math.floor(t*18),1)-.5)*.05;ctx.fillStyle=fl>0?'rgba(255,236,200,'+fl.toFixed(3)+')':'rgba(20,10,0,'+(-fl).toFixed(3)+')';ctx.fillRect(0,0,W,H);
+  // grain and dust specks
+  for(let i=0;i<34;i++){const v=rrfH(Math.floor(t*24),i),u=rrfH(i,Math.floor(t*24)+7);ctx.globalAlpha=.18+.2*rrfH(i,3);px(Math.floor(u*W),Math.floor(v*H),1,1,i%3?'#fff2dc':'#1a0e08');}
+  if(rrfH(Math.floor(t*10),9)<.06){ctx.globalAlpha=.5;const x=Math.floor(rrfH(Math.floor(t*10),4)*W),y=Math.floor(rrfH(Math.floor(t*10),5)*H);px(x,y,2,1,'#1a0e08');px(x+1,y+1,1,2,'#1a0e08');}
+  // scratches
+  RRF.scr.forEach(s=>{ctx.globalAlpha=.25;px(Math.floor(s.x*W),0,1,H,'#fff6e4');});
+  // VHS tracking band rolling up
+  if(RRF.band>=0){const by=Math.round(H*(1.1-RRF.band*1.25)),bh=12;ctx.globalAlpha=.16;px(0,by,W,bh,'#ffffff');ctx.globalAlpha=.35;
+    for(let i=0;i<60;i++){const x=Math.floor(rrfH(Math.floor(t*30),i)*W),y=by+Math.floor(rrfH(i,Math.floor(t*30))*bh);px(x,y,2+Math.floor(rrfH(i,2)*6),1,i%2?'#ffffff':'#c8c0d8');}
+    ctx.globalAlpha=.25;px(0,by-1,W,1,'#ff4060');px(0,by+bh,W,1,'#40e0ff');}
+  // soft vignette
+  ctx.globalAlpha=1;const g=ctx.createRadialGradient(W/2,H/2,H*.45,W/2,H/2,H*.95);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(20,8,0,.35)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.restore();ctx.globalAlpha=1;}
+{const _f=truWorld;truWorld=function(){_f();rrfFilm();};}
+// on the HD map layer the tracking band also drags a strip of the picture sideways
+{const _g=hdGlow;hdGlow=function(x,k,u,px0,py0,iw,ih){_g(x,k,u,px0,py0,iw,ih);if(!rrOn()||RRF.band<0)return;const s=ih/H,by=Math.round(H*(1.1-RRF.band*1.25)*s),bh=Math.round(12*s);
+  if(by+bh<0||by>ih)return;const dx=Math.round((3+Math.sin(G*40)*2)*s);x.save();x.globalCompositeOperation='source-over';x.drawImage(HD.cv,0,Math.max(0,by),iw,bh,dx,Math.max(0,by),iw,bh);x.restore();};}
+/*RRFXEND*/
+
 /*ACT2JS*/
 // ================= ACT 2 MAP: the wall of screens.  + the channel-change animation that plays whenever you switch acts =================
 const act2Open=()=>{try{return localStorage.getItem('stt_act2')==='1';}catch(e){return false;}};
